@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Dashboard</h2>
+
+<div class="kpi-container">
+
+    <div class="kpi-card">
+        <div class="kpi-card-content">
+            <h3>Total Workers</h3>
+            <p>{{ total_workers }}</p>
+        </div>
+        <i class="fa-solid fa-users kpi-card-icon"></i>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-card-content">
+            <h3>Active Workers</h3>
+            <p>{{ active_workers }}</p>
+        </div>
+        <i class="fa-solid fa-user-check kpi-card-icon"></i>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-card-content">
+            <h3>Inactive Workers</h3>
+            <p>{{ inactive_workers }}</p>
+        </div>
+        <i class="fa-solid fa-user-xmark kpi-card-icon" style="color: #e74c3c;"></i>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-card-content">
+            <h3>Today's Meters Weaved</h3>
+            <p>{{ today_production }}</p>
+        </div>
+        <i class="fa-solid fa-scroll kpi-card-icon"></i>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-card-content">
+            <h3>This Week Meters Weaved</h3>
+            <p>{{ week_production }}</p>
+            {% if week_range_str %}
+            <small style="font-size: 11px; color: var(--text-muted); font-weight: 500;">Period: {{ week_range_str }}</small>
+            {% endif %}
+        </div>
+        <i class="fa-solid fa-calendar-week kpi-card-icon"></i>
+    </div>
+
+    <div class="kpi-card highlight">
+        <div class="kpi-card-content">
+            <h3>This Week Salary</h3>
+            <p>₹ {{ week_salary }}</p>
+            {% if week_range_str %}
+            <small style="font-size: 11px; color: rgba(255,255,255,0.85); font-weight: 500;">Period: {{ week_range_str }}</small>
+            {% endif %}
+        </div>
+        <i class="fa-solid fa-indian-rupee-sign kpi-card-icon" style="color: white; opacity: 0.8;"></i>
+    </div>
+
+</div>
+
+
+<!-- ===============================
+     WEEKLY TREND + ALERT SECTION
+================================ -->
+
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: stretch; margin-bottom: 30px;">
+
+    <!-- Weekly Production Trend -->
+    <div class="dashboard-card" style="margin-bottom: 0; padding: 20px;">
+        <h3 style="font-size: 15px; font-weight: 600; color: #104f55; margin-bottom: 12px;">Last 7 Days Meters Weaved</h3>
+        <div style="height: 180px; position: relative;">
+            <canvas id="weeklyChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Production Alerts -->
+    <div class="dashboard-card" style="margin-bottom: 0; padding: 20px; display: flex; flex-direction: column;">
+        <h3 style="font-size: 15px; font-weight: 600; color: #104f55; margin-bottom: 12px;">Production Alerts</h3>
+        <div style="flex: 1; overflow-y: auto;">
+            <div id="ml-alerts-skeleton" class="skeleton-loader" style="margin-bottom: 10px;"></div>
+            {% if alert_workers and alert_workers|length > 0 %}
+                <ul style="color:#dc3545; font-weight:600; list-style: none; padding-left: 0;">
+                    {% for worker in alert_workers %}
+                        <li style="margin-bottom: 8px; font-size: 14px;">
+                            <span class="pulse-dot"></span> {{ worker[0] }} produced only {{ worker[1] }} m today
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p id="no-alerts-msg" style="color:#198754; font-weight:600; font-size: 14px; display: none;">
+                    ✅ No production issues detected today
+                </p>
+            {% endif %}
+            
+            <ul id="ml-loom-alerts-list" style="color:#d9534f; font-weight:600; list-style: none; padding-left: 0; display: none;">
+            </ul>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- ===============================
+     CHART SCRIPT
+================================ -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script id="weekly-data" type="application/json">
+{{ weekly_trend | tojson }}
+</script>
+
+<script id="regular-alerts-data" type="application/json">
+{{ (alert_workers and alert_workers|length > 0) | tojson }}
+</script>
+
+<script>
+const weeklyRaw = JSON.parse(
+    document.getElementById("weekly-data").textContent
+);
+
+const dates = weeklyRaw.map(item => item[0]);
+const values = weeklyRaw.map(item => item[1]);
+
+let weeklyChartInstance = null;
+
+function renderDashboardCharts() {
+    const isDark = document.body.classList.contains('dark-theme');
+    const titleColor = isDark ? '#4db6ac' : '#104f55';
+    const labelColor = isDark ? '#b0bec5' : '#627275';
+    const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+    const lineBorder = isDark ? '#4db6ac' : '#104f55';
+    const lineBg = isDark ? 'rgba(77, 182, 172, 0.25)' : 'rgba(16, 79, 85, 0.15)';
+
+    if (weeklyChartInstance) weeklyChartInstance.destroy();
+
+    weeklyChartInstance = new Chart(document.getElementById("weeklyChart"), {
+        type: "line",
+        data: {
+            labels: dates,
+            datasets: [{
+                label: "Meters Weaved",
+                data: values,
+                borderColor: lineBorder,
+                backgroundColor: lineBg,
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Date / Day',
+                        color: titleColor,
+                        font: { weight: 'bold', size: 12 }
+                    },
+                    ticks: { color: labelColor },
+                    grid: { color: gridColor }
+                },
+                y: {
+                    title: {
+                        display: true,
+                        text: 'Meters Weaved (m)',
+                        color: titleColor,
+                        font: { weight: 'bold', size: 12 }
+                    },
+                    ticks: { color: labelColor },
+                    grid: { color: gridColor }
+                }
+            }
+        }
+    });
+}
+
+window.renderCharts = renderDashboardCharts;
+renderDashboardCharts();
+
+// Fetch ML Loom Alerts
+fetch('/api/loom_alerts')
+    .then(response => response.json())
+    .then(data => {
+        const skeleton = document.getElementById('ml-alerts-skeleton');
+        if (skeleton) skeleton.style.display = 'none';
+
+        const noAlertsMsg = document.getElementById('no-alerts-msg');
+        let hasMLAlerts = data.anomalous_looms && data.anomalous_looms.length > 0;
+        
+        // If there are no regular alerts and no ML alerts, show the "No issues" text
+        const hasRegularAlerts = JSON.parse(document.getElementById("regular-alerts-data").textContent);
+        
+        if (!hasMLAlerts && !hasRegularAlerts && noAlertsMsg) {
+            noAlertsMsg.style.display = 'block';
+        }
+
+        if (hasMLAlerts) {
+            const list = document.getElementById('ml-loom-alerts-list');
+            if (noAlertsMsg) {
+                noAlertsMsg.style.display = 'none';
+            }
+            
+            data.anomalous_looms.forEach(loom => {
+                const li = document.createElement('li');
+                li.style.marginBottom = '8px';
+                li.style.fontSize = '14px';
+                li.innerHTML = `<span class="pulse-dot"></span> Loom ${loom} has anomalous low output (ML Predictive Maintenance Alert)`;
+                list.appendChild(li);
+            });
+            list.style.display = 'block';
+        }
+    })
+    .catch(err => {
+        console.error("Error fetching ML alerts", err);
+        const skeleton = document.getElementById('ml-alerts-skeleton');
+        if (skeleton) skeleton.style.display = 'none';
+        
+        const noAlertsMsg = document.getElementById('no-alerts-msg');
+        const hasRegularAlerts = JSON.parse(document.getElementById("regular-alerts-data").textContent);
+        if (!hasRegularAlerts && noAlertsMsg) {
+            noAlertsMsg.style.display = 'block';
+        }
+    });
+
+</script>
+
+{% endblock %}
