@@ -8,12 +8,14 @@ function App() {
 
   const handleLogout = () => {
     localStorage.removeItem("token");
+    localStorage.removeItem("user");
     socket.disconnect();
     setIsAuth(false);
   };
 
   useEffect(() => {
     const onUnauthorized = () => {
+      localStorage.removeItem("user");
       socket.disconnect();
       setIsAuth(false);
     };

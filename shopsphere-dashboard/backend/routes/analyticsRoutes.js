@@ -1,9 +1,65 @@
 const express = require("express");
 const Order = require("../models/Order");
+const Product = require("../models/Product");
+const User = require("../models/User");
 const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 
 const router = express.Router();
+
+/**
+ * GET /analytics/summary
+ * Executive KPI summary (Admin only)
+ */
+router.get("/summary", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const [orderStats, totalProducts, totalCustomers] = await Promise.all([
+      Order.aggregate([
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            revenue: { $sum: "$amount" }
+          }
+        }
+      ]),
+      Product.countDocuments(),
+      User.countDocuments({ role: "user" })
+    ]);
+
+    let completedOrders = 0;
+    let pendingOrders = 0;
+    let cancelledOrders = 0;
+    let totalRevenue = 0;
+
+    for (const stat of orderStats) {
+      if (stat._id === "completed") {
+        completedOrders = stat.count;
+        totalRevenue = stat.revenue;
+      } else if (stat._id === "pending") {
+        pendingOrders = stat.count;
+      } else if (stat._id === "cancelled") {
+        cancelledOrders = stat.count;
+      }
+    }
+
+    const totalOrders = completedOrders + pendingOrders + cancelledOrders;
+    const averageOrderValue = completedOrders > 0 ? Math.round(totalRevenue / completedOrders) : 0;
+
+    res.json({
+      totalRevenue,
+      totalOrders,
+      completedOrders,
+      pendingOrders,
+      cancelledOrders,
+      averageOrderValue,
+      totalProducts,
+      totalCustomers
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
 
 /**
  * GET /analytics/revenue

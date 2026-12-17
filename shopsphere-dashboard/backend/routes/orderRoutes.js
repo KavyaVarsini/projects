@@ -58,11 +58,12 @@ router.post("/", authMiddleware, async (req, res) => {
     }
 
     const order = await Order.create(data);
+    const populatedOrder = await Order.findById(order._id).populate("userId", "name email");
 
     // Emit real-time event
-    getIO().emit("new-order", order);
+    getIO().emit("new-order", populatedOrder || order);
 
-    res.status(201).json(order);
+    res.status(201).json(populatedOrder || order);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -74,8 +75,70 @@ router.post("/", authMiddleware, async (req, res) => {
  */
 router.get("/", authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    const orders = await Order.find();
+    const orders = await Order.find()
+      .populate("userId", "name email")
+      .sort({ createdAt: -1 });
     res.json(orders);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+/**
+ * PATCH /orders/:id/status
+ * Update a single order's status (Admin only)
+ */
+router.patch("/:id/status", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const { status } = req.body || {};
+    if (!ALLOWED_STATUSES.includes(status)) {
+      return res.status(400).json({ message: "Invalid order status" });
+    }
+
+    const order = await Order.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true, runValidators: true }
+    ).populate("userId", "name email");
+
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    req.io.emit("new-order", order);
+    res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+/**
+ * DELETE /orders/delete
+ * Delete cancelled orders (Admin only)
+ */
+router.delete("/delete", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const result = await Order.deleteMany({ status: "cancelled" });
+    req.io.emit("new-order");
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+/**
+ * DELETE /orders/:id
+ * Delete a single order (Admin only)
+ */
+router.delete("/:id", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const deleted = await Order.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    req.io.emit("new-order");
+    res.json({ message: "Order deleted", id: deleted._id });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -98,19 +161,6 @@ router.put("/update-status", authMiddleware, adminMiddleware, async (req, res) =
 
     const result = await Order.updateMany(filter, { $set: { status } });
     req.io.emit("new-order");
-    res.json(result);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
-
-/**
- * DELETE /orders/delete
- * Delete cancelled orders (Admin only)
- */
-router.delete("/delete", authMiddleware, adminMiddleware, async (req, res) => {
-  try {
-    const result = await Order.deleteMany({ status: "cancelled" });
     res.json(result);
   } catch (error) {
     res.status(500).json({ message: error.message });

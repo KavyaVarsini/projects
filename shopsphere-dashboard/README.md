@@ -57,6 +57,10 @@ frontend/
 │   │   └── api.js
 │   ├── components/
 │   │   ├── MonthlySales.jsx
+│   │   ├── OrderModal.jsx
+│   │   ├── OrdersView.jsx
+│   │   ├── ProductModal.jsx
+│   │   ├── ProductsView.jsx
 │   │   └── TopCustomers.jsx
 │   ├── pages/
 │   │   ├── Dashboard.jsx
@@ -65,7 +69,9 @@ frontend/
 │   │   └── socket.js
 │   ├── styles/
 │   │   ├── dashboard.css
+│   │   ├── login.css
 │   │   ├── monthlySales.css
+│   │   ├── theme.css
 │   │   └── topCustomers.css
 │   ├── App.jsx
 │   └── main.jsx
@@ -78,12 +84,14 @@ backend/
 │   ├── authMiddleware.js
 │   └── adminMiddleware.js
 ├── models/
+│   ├── Product.js
 │   ├── User.js
 │   └── Order.js
 ├── routes/
 │   ├── authRoutes.js
 │   ├── orderRoutes.js
 │   ├── analyticsRoutes.js
+│   ├── productRoutes.js
 │   └── userRoutes.js
 ├── sockets/
 │   └── socket.js

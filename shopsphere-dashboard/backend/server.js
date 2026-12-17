@@ -7,6 +7,7 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
+const productRoutes = require("./routes/productRoutes");
 const { initSocket, getIO } = require("./sockets/socket");
 const userRoutes = require("./routes/userRoutes");
 
@@ -51,6 +52,7 @@ app.use("/auth", authRoutes);
 app.use("/orders", orderRoutes);
 app.use("/analytics", analyticsRoutes);
 app.use("/users", userRoutes);
+app.use("/products", productRoutes);
 
 // Health / test route
 app.get("/", (req, res) => {

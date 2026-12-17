@@ -9,6 +9,19 @@ const router = express.Router();
 const ALLOWED_ROLES = ["admin", "user"];
 
 /**
+ * GET /users
+ * List users without passwords (Admin only)
+ */
+router.get("/", authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const users = await User.find().select("-password").sort({ name: 1 });
+    res.json(users);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+/**
  * POST /users/bulk
  * insertMany users (Admin only)
  */

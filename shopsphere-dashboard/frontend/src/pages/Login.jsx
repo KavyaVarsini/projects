@@ -1,9 +1,11 @@
 import { useState } from "react";
 import api from "../api/api";
+import "../styles/login.css";
 
 const Login = ({ onLogin }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -14,11 +16,14 @@ const Login = ({ onLogin }) => {
 
     try {
       const res = await api.post("/auth/login", {
-        email,
+        email: email.trim(),
         password,
       });
 
       localStorage.setItem("token", res.data.token);
+      if (res.data.user) {
+        localStorage.setItem("user", JSON.stringify(res.data.user));
+      }
       onLogin();
     } catch (err) {
       setError(err.response?.data?.message || "Invalid email or password");
@@ -27,93 +32,91 @@ const Login = ({ onLogin }) => {
     }
   };
 
+  const fillDemoCredentials = () => {
+    setEmail("admin@shopsphere.com");
+    setPassword("admin123");
+    setError("");
+  };
+
   return (
-    <div style={styles.container}>
-      <form style={styles.card} onSubmit={handleLogin}>
-        <h2 style={{ textAlign: "center", color: "#D4AF37" }}>ShopSphere Admin Login</h2>
+    <div className="login-page">
+      <div className="login-shell">
+        <div className="login-brand">
+          <div className="login-brand-icon" aria-hidden="true">
+            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <div>
+            <h1 className="login-brand-title">ShopSphere</h1>
+            <p className="login-brand-subtitle">Commerce Analytics &amp; Operations</p>
+          </div>
+        </div>
 
-        {error && <p style={{ color: "#ff6b6b", textAlign: "center" }}>{error}</p>}
+        <form className="login-card" onSubmit={handleLogin}>
+          <div>
+            <h2 className="login-heading">Sign in to Dashboard</h2>
+            <p className="login-subheading">Monitor revenue, catalog inventory, and live orders.</p>
+          </div>
 
-        <input
-          type="email"
-          placeholder="Admin Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={styles.input}
-          required
-        />
+          {error && <div className="login-error" role="alert">{error}</div>}
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={styles.input}
-          required
-        />
+          <div className="form-group">
+            <label className="form-label" htmlFor="login-email">Email Address</label>
+            <input
+              id="login-email"
+              className="form-control"
+              type="email"
+              placeholder="admin@shopsphere.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+            />
+          </div>
 
-        <button type="submit" style={styles.button} disabled={loading}>
-          {loading ? "Logging in..." : "Login"}
-        </button>
-      </form>
+          <div className="form-group">
+            <label className="form-label" htmlFor="login-password">Password</label>
+            <div className="password-field-wrapper">
+              <input
+                id="login-password"
+                className="form-control"
+                type={showPassword ? "text" : "password"}
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle-btn"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" className="btn btn-primary login-submit-btn" disabled={loading}>
+            {loading ? "Signing in..." : "Sign In"}
+          </button>
+
+          <div className="login-demo-box">
+            <span>Seeded Admin: <strong>admin@shopsphere.com</strong></span>
+            <button
+              type="button"
+              className="btn btn-secondary login-demo-btn"
+              onClick={fillDemoCredentials}
+            >
+              Fill Demo
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
-};
-
-const styles = {
-  container: {
-    minHeight: "100vh",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    background: "#0a0a0a",
-    padding: "20px",
-    position: "relative",
-    overflow: "hidden",
-    backgroundImage: `
-      radial-gradient(circle at 20% 80%, rgba(212, 175, 55, 0.03) 0%, transparent 50%),
-      radial-gradient(circle at 80% 20%, rgba(212, 175, 55, 0.03) 0%, transparent 50%)
-    `
-  },
-  card: {
-    width: "380px",
-    padding: "40px 35px",
-    background: "linear-gradient(145deg, #1a1a1a, #151515)",
-    borderRadius: "16px",
-    boxShadow: "0 20px 60px rgba(0, 0, 0, 0.5)",
-    border: "1px solid rgba(212, 175, 55, 0.2)",
-    position: "relative",
-    zIndex: 1,
-    borderTop: "4px solid #D4AF37"
-  },
-  input: {
-    width: "100%",
-    boxSizing: "border-box",
-    padding: "14px 16px",
-    margin: "12px 0",
-    borderRadius: "10px",
-    border: "1px solid rgba(255, 255, 255, 0.1)",
-    background: "rgba(30, 30, 30, 0.8)",
-    color: "#f8f8f8",
-    fontSize: "15px",
-    outline: "none",
-    transition: "all 0.3s ease"
-  },
-  button: {
-    width: "100%",
-    padding: "14px",
-    background: "linear-gradient(135deg, #D4AF37 0%, #B8860B 100%)",
-    color: "#1a1a1a",
-    border: "none",
-    borderRadius: "10px",
-    cursor: "pointer",
-    marginTop: "15px",
-    fontSize: "16px",
-    fontWeight: "600",
-    transition: "all 0.3s ease",
-    position: "relative",
-    overflow: "hidden"
-  }
 };
 
 export default Login;
