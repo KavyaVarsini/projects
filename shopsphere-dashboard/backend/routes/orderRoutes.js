@@ -70,6 +70,19 @@ router.post("/", authMiddleware, async (req, res) => {
 });
 
 /**
+ * GET /orders/my
+ * List orders belonging to the authenticated user
+ */
+router.get("/my", authMiddleware, async (req, res) => {
+  try {
+    const orders = await Order.find({ userId: req.user.id }).sort({ createdAt: -1 });
+    res.json(orders);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+/**
  * GET /orders
  * List all orders (Admin only)
  */

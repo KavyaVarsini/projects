@@ -25,9 +25,9 @@ async function ensureDefaultProducts() {
 
 /**
  * GET /products
- * List catalog products (Admin only)
+ * List catalog products (Authenticated users)
  */
-router.get("/", authMiddleware, adminMiddleware, async (req, res) => {
+router.get("/", authMiddleware, async (req, res) => {
   try {
     await ensureDefaultProducts();
     const products = await Product.find().sort({ createdAt: -1 });

@@ -5,6 +5,7 @@ import MonthlySales from "../components/MonthlySales";
 import TopCustomers from "../components/TopCustomers";
 import ProductsView from "../components/ProductsView";
 import OrdersView from "../components/OrdersView";
+import AutomationView from "../components/AutomationView";
 import OrderModal from "../components/OrderModal";
 import ProductModal from "../components/ProductModal";
 import "../styles/dashboard.css";
@@ -24,6 +25,11 @@ const NAV_ITEMS = [
     id: "orders",
     label: "Orders",
     subtitle: "Track order fulfillment, update statuses, and record sales",
+  },
+  {
+    id: "automation",
+    label: "Auto Sync",
+    subtitle: "Weekly customer injection and 3-day 10-20 order batch scheduler",
   },
 ];
 
@@ -57,6 +63,8 @@ const Dashboard = ({ onLogout }) => {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
+  const [automationStatus, setAutomationStatus] = useState(null);
+  const [runningBatchMode, setRunningBatchMode] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [socketConnected, setSocketConnected] = useState(false);
@@ -84,7 +92,7 @@ const Dashboard = ({ onLogout }) => {
       }
       setError("");
 
-      const [summaryRes, salesRes, customersRes, productsRes, ordersRes, usersRes] =
+      const [summaryRes, salesRes, customersRes, productsRes, ordersRes, usersRes, automationRes] =
         await Promise.all([
           api.get("/analytics/summary"),
           api.get("/analytics/monthly-sales"),
@@ -92,6 +100,7 @@ const Dashboard = ({ onLogout }) => {
           api.get("/products"),
           api.get("/orders"),
           api.get("/users"),
+          api.get("/automation/status"),
         ]);
 
       setSummary(summaryRes.data);
@@ -100,6 +109,7 @@ const Dashboard = ({ onLogout }) => {
       setProducts(productsRes.data);
       setOrders(ordersRes.data);
       setUsers(usersRes.data);
+      setAutomationStatus(automationRes.data);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to load dashboard data");
     } finally {
@@ -178,6 +188,22 @@ const Dashboard = ({ onLogout }) => {
     }
   };
 
+  const handleRunAutomationBatch = async (mode) => {
+    setRunningBatchMode(mode);
+    setError("");
+    try {
+      const res = await api.post("/automation/run", { mode });
+      const { customersAdded, ordersAdded } = res.data.result || {};
+      setAutomationStatus(res.data.status);
+      pushToast(`Injected ${customersAdded || 0} customers and ${ordersAdded || 0} orders`);
+      await loadDashboard(false);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to run data injection batch");
+    } finally {
+      setRunningBatchMode(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="loading-container">
@@ -203,6 +229,13 @@ const Dashboard = ({ onLogout }) => {
       return (
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+        </svg>
+      );
+    }
+    if (id === "automation") {
+      return (
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       );
     }
@@ -497,6 +530,14 @@ const Dashboard = ({ onLogout }) => {
               onUpdateStatus={handleUpdateOrderStatus}
               onDeleteOrder={handleDeleteOrder}
               updatingOrderId={updatingOrderId}
+            />
+          )}
+
+          {activeTab === "automation" && (
+            <AutomationView
+              status={automationStatus}
+              runningMode={runningBatchMode}
+              onTrigger={handleRunAutomationBatch}
             />
           )}
         </main>

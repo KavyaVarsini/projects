@@ -8,7 +8,9 @@ const authRoutes = require("./routes/authRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const analyticsRoutes = require("./routes/analyticsRoutes");
 const productRoutes = require("./routes/productRoutes");
+const automationRoutes = require("./routes/automationRoutes");
 const { initSocket, getIO } = require("./sockets/socket");
+const { startScheduler } = require("./services/dataInjector");
 const userRoutes = require("./routes/userRoutes");
 
 dotenv.config();
@@ -53,14 +55,16 @@ app.use("/orders", orderRoutes);
 app.use("/analytics", analyticsRoutes);
 app.use("/users", userRoutes);
 app.use("/products", productRoutes);
+app.use("/automation", automationRoutes);
 
 // Health / test route
 app.get("/", (req, res) => {
   res.send("ShopSphere Backend API Running 🚀");
 });
 
-// Start server
+// Start server and scheduled 3-day / weekly injectors
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
+  startScheduler(getIO);
 });
