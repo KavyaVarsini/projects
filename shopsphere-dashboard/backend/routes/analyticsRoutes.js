@@ -4,7 +4,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 const adminMiddleware = require("../middleware/adminMiddleware");
 
 const router = express.Router();
-const mongoose = require("mongoose");
 
 /**
  * GET /analytics/revenue
@@ -34,7 +33,7 @@ router.get("/revenue", authMiddleware, adminMiddleware, async (req, res) => {
  * GET /analytics/monthly-sales
  * Monthly sales report
  */
-router.get("/monthly-sales", authMiddleware, async (req, res) => {
+router.get("/monthly-sales", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const sales = await Order.aggregate([
       { $match: { status: "completed" } },
@@ -65,18 +64,16 @@ router.get("/monthly-sales", authMiddleware, async (req, res) => {
   }
 });
 
-
-
 /**
  * GET /analytics/top-customers
  * Top 5 customers by total spending
  */
-router.get("/top-customers", authMiddleware, async (req, res) => {
+router.get("/top-customers", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const customers = await Order.aggregate([
       { $match: { status: "completed" } },
 
-      // 🔥 FORCE userId → ObjectId
+      // Force userId -> ObjectId
       {
         $addFields: {
           userObjId: {
@@ -109,13 +106,14 @@ router.get("/top-customers", authMiddleware, async (req, res) => {
 
       {
         $project: {
-          _id: 0,
+          _id: 1,
           name: "$user.name",
           totalSpent: 1
         }
       },
 
-      { $sort: { totalSpent: -1 } }
+      { $sort: { totalSpent: -1 } },
+      { $limit: 5 }
     ]);
 
     res.json(customers);
@@ -123,8 +121,5 @@ router.get("/top-customers", authMiddleware, async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 });
-
-
-
 
 module.exports = router;

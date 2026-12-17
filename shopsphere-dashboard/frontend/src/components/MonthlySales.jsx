@@ -21,15 +21,6 @@ const MonthlySales = ({ data }) => {
   const labels = data.map(d => d.month);
   const values = data.map(d => d.totalSales);
 
-  // Royal color palette
-  const royalColors = {
-    gold: '#D4AF37',
-    lightGold: '#FFD700',
-    darkGold: '#B8860B',
-    bgDark: '#1a1a1a',
-    bgDarker: '#151515'
-  };
-
   const chartData = {
     labels,
     datasets: [
@@ -142,14 +133,7 @@ const MonthlySales = ({ data }) => {
       bar: {
         borderSkipped: false,
       }
-    },
-    animations: {
-      tension: {
-        duration: 1000,
-        easing: 'easeOutCubic'
-      }
     }
-    
   };
 
   return (

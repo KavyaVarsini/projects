@@ -5,13 +5,12 @@ const Login = ({ onLogin }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
-
-    console.log("🔵 Login clicked");
-    console.log("Email:", email);
-    console.log("Password:", password);
+    setError("");
+    setLoading(true);
 
     try {
       const res = await api.post("/auth/login", {
@@ -19,18 +18,12 @@ const Login = ({ onLogin }) => {
         password,
       });
 
-      console.log("🟢 Full response:", res);
-      console.log("🟢 Response data:", res.data);
-      console.log("🟢 Token:", res.data.token);
-
-      // Save token
       localStorage.setItem("token", res.data.token);
-
-      // Notify App.jsx
       onLogin();
     } catch (err) {
-      console.error("🔴 Login error:", err);
-      setError("Invalid email or password");
+      setError(err.response?.data?.message || "Invalid email or password");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,7 +32,7 @@ const Login = ({ onLogin }) => {
       <form style={styles.card} onSubmit={handleLogin}>
         <h2 style={{ textAlign: "center", color: "#D4AF37" }}>ShopSphere Admin Login</h2>
 
-        {error && <p style={{ color: "red" }}>{error}</p>}
+        {error && <p style={{ color: "#ff6b6b", textAlign: "center" }}>{error}</p>}
 
         <input
           type="email"
@@ -59,8 +52,8 @@ const Login = ({ onLogin }) => {
           required
         />
 
-        <button type="submit" style={styles.button}>
-          Login
+        <button type="submit" style={styles.button} disabled={loading}>
+          {loading ? "Logging in..." : "Login"}
         </button>
       </form>
     </div>
@@ -77,7 +70,6 @@ const styles = {
     padding: "20px",
     position: "relative",
     overflow: "hidden",
-    // Particle background effect
     backgroundImage: `
       radial-gradient(circle at 20% 80%, rgba(212, 175, 55, 0.03) 0%, transparent 50%),
       radial-gradient(circle at 80% 20%, rgba(212, 175, 55, 0.03) 0%, transparent 50%)
@@ -92,11 +84,11 @@ const styles = {
     border: "1px solid rgba(212, 175, 55, 0.2)",
     position: "relative",
     zIndex: 1,
-    // Gold top border
     borderTop: "4px solid #D4AF37"
   },
   input: {
     width: "100%",
+    boxSizing: "border-box",
     padding: "14px 16px",
     margin: "12px 0",
     borderRadius: "10px",
@@ -121,16 +113,6 @@ const styles = {
     transition: "all 0.3s ease",
     position: "relative",
     overflow: "hidden"
-  }
-};
-const hoverEffects = {
-  inputFocus: {
-    borderColor: "rgba(212, 175, 55, 0.5)",
-    boxShadow: "0 0 0 3px rgba(212, 175, 55, 0.1)"
-  },
-  buttonHover: {
-    transform: "translateY(-2px)",
-    boxShadow: "0 10px 25px rgba(212, 175, 55, 0.3)"
   }
 };
 

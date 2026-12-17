@@ -1,9 +1,45 @@
 const express = require("express");
 const Order = require("../models/Order");
 const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 const { getIO } = require("../sockets/socket");
 
 const router = express.Router();
+
+const ALLOWED_STATUSES = ["pending", "completed", "cancelled"];
+const ALLOWED_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+];
+
+function sanitizeOrderInput(body, defaultUserId) {
+  if (!body || typeof body !== "object") {
+    return { error: "Invalid order payload" };
+  }
+  const { product, amount, status, month, userId } = body;
+  if (typeof product !== "string" || !product.trim()) {
+    return { error: "Product name is required" };
+  }
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) {
+    return { error: "Amount must be a non-negative number" };
+  }
+  if (!ALLOWED_MONTHS.includes(month)) {
+    return { error: "Month must be a valid 3-letter abbreviation (Jan-Dec)" };
+  }
+  if (status !== undefined && !ALLOWED_STATUSES.includes(status)) {
+    return { error: "Invalid order status" };
+  }
+
+  return {
+    data: {
+      userId: userId || defaultUserId,
+      product: product.trim(),
+      amount,
+      status: status || "completed",
+      month
+    }
+  };
+}
 
 /**
  * POST /orders
@@ -11,14 +47,20 @@ const router = express.Router();
  */
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const order = await Order.create({
-      ...req.body,
-      userId: req.user.id
-    });
+    const requestedUserId =
+      req.user.role === "admin" && req.body?.userId ? req.body.userId : req.user.id;
+    const { data, error } = sanitizeOrderInput(
+      { ...req.body, userId: requestedUserId },
+      req.user.id
+    );
+    if (error) {
+      return res.status(400).json({ message: error });
+    }
 
-    // 🔴 Emit real-time event
-    const io = getIO();
-    io.emit("new-order", order);
+    const order = await Order.create(data);
+
+    // Emit real-time event
+    getIO().emit("new-order", order);
 
     res.status(201).json(order);
   } catch (error) {
@@ -28,9 +70,9 @@ router.post("/", authMiddleware, async (req, res) => {
 
 /**
  * GET /orders
- * find
+ * List all orders (Admin only)
  */
-router.get("/", authMiddleware, async (req, res) => {
+router.get("/", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const orders = await Order.find();
     res.json(orders);
@@ -41,14 +83,21 @@ router.get("/", authMiddleware, async (req, res) => {
 
 /**
  * PUT /orders/update-status
- * updateMany
+ * Bulk update order status (Admin only)
  */
-router.put("/update-status", authMiddleware, async (req, res) => {
+router.put("/update-status", authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    const result = await Order.updateMany(
-      {},
-      { $set: { status: req.body.status } }
-    );
+    const { status, currentStatus } = req.body || {};
+    if (!ALLOWED_STATUSES.includes(status)) {
+      return res.status(400).json({ message: "Invalid order status" });
+    }
+
+    const filter = currentStatus && ALLOWED_STATUSES.includes(currentStatus)
+      ? { status: currentStatus }
+      : {};
+
+    const result = await Order.updateMany(filter, { $set: { status } });
+    req.io.emit("new-order");
     res.json(result);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -57,9 +106,9 @@ router.put("/update-status", authMiddleware, async (req, res) => {
 
 /**
  * DELETE /orders/delete
- * deleteMany
+ * Delete cancelled orders (Admin only)
  */
-router.delete("/delete", authMiddleware, async (req, res) => {
+router.delete("/delete", authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const result = await Order.deleteMany({ status: "cancelled" });
     res.json(result);
@@ -67,19 +116,31 @@ router.delete("/delete", authMiddleware, async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 });
-// BULK INSERT ORDERS (for PDF / dataset)
-router.post("/bulk", authMiddleware, async (req, res) => {
+
+/**
+ * POST /orders/bulk
+ * Bulk insert orders (Admin only)
+ */
+router.post("/bulk", authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    // req.body MUST be an array
-    if (!Array.isArray(req.body)) {
+    if (!Array.isArray(req.body) || req.body.length === 0) {
       return res.status(400).json({
-        message: "Expected an array of orders"
+        message: "Expected a non-empty array of orders"
       });
     }
 
-    const orders = await Order.insertMany(req.body);
+    const sanitizedOrders = [];
+    for (const item of req.body) {
+      const { data, error } = sanitizeOrderInput(item, req.user.id);
+      if (error) {
+        return res.status(400).json({ message: error });
+      }
+      sanitizedOrders.push(data);
+    }
 
-    // 🔥 ONE socket event after bulk insert
+    const orders = await Order.insertMany(sanitizedOrders);
+
+    // Emit one socket event after bulk insert
     req.io.emit("new-order");
 
     res.status(201).json({
@@ -92,6 +153,5 @@ router.post("/bulk", authMiddleware, async (req, res) => {
     });
   }
 });
-
 
 module.exports = router;

@@ -1,12 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import socket from "./socket/socket";
 
 function App() {
   const [isAuth, setIsAuth] = useState(!!localStorage.getItem("token"));
 
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    socket.disconnect();
+    setIsAuth(false);
+  };
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      socket.disconnect();
+      setIsAuth(false);
+    };
+
+    window.addEventListener("auth:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("auth:unauthorized", onUnauthorized);
+  }, []);
+
   return isAuth ? (
-    <Dashboard />
+    <Dashboard onLogout={handleLogout} />
   ) : (
     <Login onLogin={() => setIsAuth(true)} />
   );

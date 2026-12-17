@@ -9,10 +9,18 @@ const router = express.Router();
  * POST /auth/login
  */
 router.post("/login", async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
+
+  if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+    return res.status(400).json({ message: "Email and password are required" });
+  }
+
+  if (!process.env.JWT_SECRET) {
+    return res.status(500).json({ message: "Server auth configuration error" });
+  }
 
   try {
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
 
     if (!user) {
       return res.status(400).json({ message: "Invalid credentials" });

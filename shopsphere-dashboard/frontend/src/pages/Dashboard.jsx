@@ -1,61 +1,58 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import api from "../api/api";
 import socket from "../socket/socket";
 import MonthlySales from "../components/MonthlySales";
 import TopCustomers from "../components/TopCustomers";
 import "../styles/dashboard.css";
 
-const Dashboard = () => {
+const Dashboard = ({ onLogout }) => {
   const [totalRevenue, setTotalRevenue] = useState(0);
   const [monthlySales, setMonthlySales] = useState([]);
   const [topCustomers, setTopCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async (showSpinner = false) => {
     try {
-      setLoading(true);
-      
-      const token = localStorage.getItem("token");
-      const headers = { Authorization: `Bearer ${token}` };
+      if (showSpinner) {
+        setLoading(true);
+      }
+      setError("");
 
-      const revenueRes = await api.get("/analytics/revenue", { headers });
-      const salesRes = await api.get("/analytics/monthly-sales", { headers });
-      const customersRes = await api.get("/analytics/top-customers", { headers });
+      const [revenueRes, salesRes, customersRes] = await Promise.all([
+        api.get("/analytics/revenue"),
+        api.get("/analytics/monthly-sales"),
+        api.get("/analytics/top-customers"),
+      ]);
 
       setTotalRevenue(revenueRes.data.totalRevenue);
       setMonthlySales(salesRes.data);
       setTopCustomers(customersRes.data);
-    } catch (error) {
-      console.error("Failed to load dashboard", error);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to load dashboard data");
     } finally {
-      setLoading(false);
+      if (showSpinner) {
+        setLoading(false);
+      }
     }
-  };
-
-  const ParticleBackground = () => (
-  <div className="particles-container">
-    {[...Array(20)].map((_, i) => (
-      <div key={i} className="particle" style={{
-        left: `${Math.random() * 100}%`,
-        top: `${Math.random() * 100}%`,
-        animationDelay: `${Math.random() * 5}s`,
-        width: `${Math.random() * 3 + 1}px`,
-        height: `${Math.random() * 3 + 1}px`,
-      }} />
-    ))}
-  </div>
-);
+  }, []);
 
   useEffect(() => {
-    loadDashboard();
+    loadDashboard(true);
 
-    socket.on("new-order", () => {
-      console.log("🔥 new order received");
-      loadDashboard();
-    });
+    const handleNewOrder = () => {
+      loadDashboard(false);
+    };
 
-    return () => socket.off("new-order");
-  }, []);
+    socket.auth = { token: localStorage.getItem("token") };
+    socket.connect();
+    socket.on("new-order", handleNewOrder);
+
+    return () => {
+      socket.off("new-order", handleNewOrder);
+      socket.disconnect();
+    };
+  }, [loadDashboard]);
 
   if (loading) {
     return (
@@ -68,10 +65,26 @@ const Dashboard = () => {
   return (
     <div className="dashboard-container">
       {/* Header Section */}
-      <div className="dashboard-header">
-        <h1 className="dashboard-title">Shopsphere Analytics Dashboard</h1>
-        <p className="dashboard-subtitle">Premium insights with real-time updates</p>
+      <div className="dashboard-header dashboard-header-row">
+        <div>
+          <h1 className="dashboard-title">Shopsphere Analytics Dashboard</h1>
+          <p className="dashboard-subtitle">Premium insights with real-time updates</p>
+        </div>
+        {onLogout && (
+          <button type="button" className="logout-button" onClick={onLogout}>
+            Logout
+          </button>
+        )}
       </div>
+
+      {error && (
+        <div className="dashboard-error-banner">
+          <span>{error}</span>
+          <button type="button" className="retry-button" onClick={() => loadDashboard(true)}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="stats-grid">
@@ -143,35 +156,8 @@ const Dashboard = () => {
             <h3 className="chart-title">Top Customers by Spending</h3>
             <span className="chart-badge">Royal Ranking</span>
           </div>
-          <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
-            {topCustomers.length > 0 ? (
-              topCustomers.map((customer, index) => (
-                <div key={index} className="customer-item">
-                  <div className="customer-info">
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <div className="customer-avatar">
-                        {customer.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div style={{ marginLeft: '1rem' }}>
-                        <h4 className="customer-name">{customer.name}</h4>
-                        <p className="customer-id">Rank #{index + 1}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="customer-amount">
-                    <div className="customer-total">₹ {customer.totalSpent.toLocaleString()}</div>
-                    <div className="customer-label">Total spent</div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="empty-state">
-                <svg className="empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                <p className="empty-text">No customer data available</p>
-              </div>
-            )}
+          <div style={{ maxHeight: "320px", overflowY: "auto" }}>
+            <TopCustomers customers={topCustomers} />
           </div>
         </div>
       </div>

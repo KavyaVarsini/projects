@@ -16,7 +16,7 @@ const TopCustomers = ({ customers }) => {
     <div className="top-customers-container">
       <div className="customers-list">
         {customers.map((c, i) => (
-          <div key={i} className="customer-rank-item">
+          <div key={c._id || i} className="customer-rank-item">
             <div className="customer-rank-left">
               <div className={`rank-badge ${i === 0 ? 'rank-badge-1' : i === 1 ? 'rank-badge-2' : i === 2 ? 'rank-badge-3' : ''}`}>
                 {i + 1}
